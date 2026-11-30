@@ -512,10 +512,11 @@ final class KernlRestorePill {
     private let panel: NSPanel
     private var hideWork: DispatchWorkItem?
 
-    /// A small rounded tile with the app's mark and a little back arrow on top.
-    /// Click it to bring the popup back. `title` is kept for the accessibility label.
+    /// A small rounded tile with the app's mark and a little expand symbol
+    /// beside it. Click it to bring the popup back. `title` is kept for the
+    /// accessibility label.
     init(title: String) {
-        panel = NSPanel(contentRect: NSRect(x: 0, y: 0, width: 52, height: 52),
+        panel = NSPanel(contentRect: NSRect(x: 0, y: 0, width: 70, height: 44),
                         styleMask: [.nonactivatingPanel, .borderless], backing: .buffered, defer: false)
         panel.isFloatingPanel = true
         panel.becomesKeyOnlyIfNeeded = true
@@ -529,37 +530,36 @@ final class KernlRestorePill {
         card.translatesAutoresizingMaskIntoConstraints = false
         panel.contentView = card
         let mark = Bundle.main.image(forResource: "Mark") ?? NSApp.applicationIconImage ?? NSImage()
-        let button = NSButton(image: mark, target: self, action: #selector(restore))
-        button.isBordered = false
-        button.imageScaling = .scaleProportionallyUpOrDown
-        button.translatesAutoresizingMaskIntoConstraints = false
         let appName = (Bundle.main.object(forInfoDictionaryKey: "CFBundleName") as? String) ?? "app"
+        let icon = NSImageView(image: mark)
+        icon.imageScaling = .scaleProportionallyUpOrDown
+        icon.translatesAutoresizingMaskIntoConstraints = false
+        let expand = NSImageView(image: NSImage(systemSymbolName: "arrow.up.left.and.arrow.down.right",
+                                                accessibilityDescription: nil) ?? NSImage())
+        expand.symbolConfiguration = NSImage.SymbolConfiguration(pointSize: 10, weight: .semibold)
+        expand.contentTintColor = KernlTheme.muted
+        expand.translatesAutoresizingMaskIntoConstraints = false
+        // One button over the whole tile, so the icon and the symbol both open it.
+        let button = NSButton(title: "", target: self, action: #selector(restore))
+        button.isBordered = false
+        button.isTransparent = true
+        button.translatesAutoresizingMaskIntoConstraints = false
         button.toolTip = "Bring back \(appName)"
         button.setAccessibilityLabel("\(title): bring back \(appName)")
+        card.addSubview(icon)
+        card.addSubview(expand)
         card.addSubview(button)
-        // The back arrow sits on a small disc over the mark's top-right corner.
-        let badge = NSView()
-        badge.translatesAutoresizingMaskIntoConstraints = false
-        badge.wantsLayer = true
-        badge.layer?.cornerRadius = 8
-        badge.layer?.backgroundColor = KernlTheme.ink.cgColor
-        let arrow = NSImageView(image: NSImage(systemSymbolName: "arrow.uturn.backward", accessibilityDescription: nil) ?? NSImage())
-        arrow.symbolConfiguration = NSImage.SymbolConfiguration(pointSize: 8, weight: .bold)
-        arrow.contentTintColor = KernlTheme.paper
-        arrow.translatesAutoresizingMaskIntoConstraints = false
-        badge.addSubview(arrow)
-        card.addSubview(badge)
         NSLayoutConstraint.activate([
-            button.centerXAnchor.constraint(equalTo: card.centerXAnchor),
-            button.centerYAnchor.constraint(equalTo: card.centerYAnchor),
-            button.widthAnchor.constraint(equalToConstant: 30),
-            button.heightAnchor.constraint(equalToConstant: 30),
-            badge.widthAnchor.constraint(equalToConstant: 16),
-            badge.heightAnchor.constraint(equalToConstant: 16),
-            badge.centerXAnchor.constraint(equalTo: button.trailingAnchor, constant: -2),
-            badge.centerYAnchor.constraint(equalTo: button.topAnchor, constant: 2),
-            arrow.centerXAnchor.constraint(equalTo: badge.centerXAnchor),
-            arrow.centerYAnchor.constraint(equalTo: badge.centerYAnchor)
+            icon.leadingAnchor.constraint(equalTo: card.leadingAnchor, constant: 11),
+            icon.centerYAnchor.constraint(equalTo: card.centerYAnchor),
+            icon.widthAnchor.constraint(equalToConstant: 26),
+            icon.heightAnchor.constraint(equalToConstant: 26),
+            expand.leadingAnchor.constraint(equalTo: icon.trailingAnchor, constant: 9),
+            expand.centerYAnchor.constraint(equalTo: card.centerYAnchor),
+            button.leadingAnchor.constraint(equalTo: card.leadingAnchor),
+            button.trailingAnchor.constraint(equalTo: card.trailingAnchor),
+            button.topAnchor.constraint(equalTo: card.topAnchor),
+            button.bottomAnchor.constraint(equalTo: card.bottomAnchor)
         ])
     }
 
@@ -825,7 +825,7 @@ final class KernlIdleDismiss {
     private var hoverTimer: Timer?
     private var hovering = false
     private lazy var pill: KernlRestorePill = {
-        let pill = KernlRestorePill(title: "Undo")
+        let pill = KernlRestorePill(title: "Restore")
         pill.onRestore = { [weak self] in
             guard let self else { return }
             self.window?.orderFrontRegardless()
