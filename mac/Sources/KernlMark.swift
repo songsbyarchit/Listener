@@ -42,14 +42,36 @@ final class KernlMarkView: NSView {
         heightAnchor.constraint(equalToConstant: size).isActive = true
     }
 
+    /// The logo for the app this mark stands for, not the app showing it:
+    /// kernl's bundled copies of the four logos, the host app's own Mark.png
+    /// when it is that app, then the installed app's icon.
+    private static var cache: [String: NSImage] = [:]
+    static func image(for kind: KernlAppMark) -> NSImage? {
+        let name = String(describing: kind)
+        if let cached = cache[name] { return cached }
+        let host = (Bundle.main.object(forInfoDictionaryKey: "CFBundleName") as? String ?? "").lowercased()
+        var image: NSImage?
+        if let url = Bundle.main.url(forResource: name, withExtension: "png", subdirectory: "Apps") {
+            image = NSImage(contentsOf: url)
+        }
+        if image == nil, host == name || (name == "listnr" && host.contains("listnr")),
+           let url = Bundle.main.url(forResource: "Mark", withExtension: "png") {
+            image = NSImage(contentsOf: url)
+        }
+        if image == nil, FileManager.default.fileExists(atPath: "/Applications/\(name).app") {
+            image = NSWorkspace.shared.icon(forFile: "/Applications/\(name).app")
+        }
+        if let image { cache[name] = image }
+        return image
+    }
+
     required init?(coder: NSCoder) { fatalError() }
 
     override var isFlipped: Bool { true }
 
     override func draw(_ dirtyRect: NSRect) {
         super.draw(dirtyRect)
-        if let url = Bundle.main.url(forResource: "Mark", withExtension: "png"),
-           let image = NSImage(contentsOf: url) {
+        if let image = Self.image(for: kind) {
             image.draw(in: bounds, from: .zero, operation: .sourceOver,
                        fraction: 1, respectFlipped: true, hints: nil)
             return
